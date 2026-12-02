@@ -407,15 +407,13 @@ public class ProxyRequestFilter implements ContainerRequestFilter
                 new ArrayList<>(),
                 new ArrayList<>());
 
-        return new com.atomgraph.core.model.impl.Response(getRequest(), getHttpHeaders(),
+        return withStatus(new com.atomgraph.core.model.impl.Response(getRequest(), getHttpHeaders(),
                 model,
                 null,
                 new EntityTag(Long.toHexString(ModelUtils.hashModel(model))),
                 variants,
                 new HTMLMediaTypePredicate()).
-            getResponseBuilder().
-            status(statusType).
-            build();
+            getResponseBuilder(), statusType);
     }
 
     /**
@@ -450,15 +448,13 @@ public class ProxyRequestFilter implements ContainerRequestFilter
                 new ArrayList<>(),
                 new ArrayList<>());
 
-        return new com.atomgraph.core.model.impl.Response(getRequest(), getHttpHeaders(),
+        return withStatus(new com.atomgraph.core.model.impl.Response(getRequest(), getHttpHeaders(),
                 result,
                 null,
                 new EntityTag(Long.toHexString(ResultSetUtils.hashBoolean(result.getBooleanResult()))),
                 variants,
                 new HTMLMediaTypePredicate()).
-            getResponseBuilder().
-            status(statusType).
-            build();
+            getResponseBuilder(), statusType);
     }
 
     /**
@@ -477,15 +473,30 @@ public class ProxyRequestFilter implements ContainerRequestFilter
                 new ArrayList<>(),
                 new ArrayList<>());
 
-        return new com.atomgraph.core.model.impl.Response(getRequest(), getHttpHeaders(),
+        return withStatus(new com.atomgraph.core.model.impl.Response(getRequest(), getHttpHeaders(),
                 resultSet,
                 null,
                 new EntityTag(Long.toHexString(hash)),
                 variants,
                 new HTMLMediaTypePredicate()).
-            getResponseBuilder().
-            status(statusType).
-            build();
+            getResponseBuilder(), statusType);
+    }
+
+    /**
+     * Gives the response the upstream's status, unless the builder already answered the request's own validators with
+     * 304 Not Modified: overwriting that with the upstream's 200 sends a 200 without a body, which a browser revalidating
+     * its cached copy renders as a blank page.
+     *
+     * @param builder response builder, after precondition evaluation
+     * @param statusType the upstream's status
+     * @return response
+     */
+    protected static Response withStatus(Response.ResponseBuilder builder, Response.StatusType statusType)
+    {
+        Response response = builder.build();
+        if (response.getStatus() == Response.Status.NOT_MODIFIED.getStatusCode()) return response;
+
+        return builder.status(statusType).build();
     }
 
     /**
