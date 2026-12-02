@@ -143,9 +143,10 @@ LIMIT 100</xsl:param>
                 </textarea>
 
                 <script src="{resolve-uri('static/js/yasqe.js', $ac:contextUri)}" type="text/javascript"></script>
+                <script src="{resolve-uri('static/js/yasqe-textarea.js', $ac:contextUri)}" type="text/javascript"></script>
                 <script type="text/javascript">
                     <![CDATA[
-                    var yasqe = YASQE.fromTextArea(document.getElementById("query-string"), { persistent: null });
+                    var yasqe = Yasqe.fromTextArea(document.getElementById("query-string"));
                     ]]>
                 </script>
 
