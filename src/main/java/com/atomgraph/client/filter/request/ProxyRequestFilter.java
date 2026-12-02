@@ -91,6 +91,10 @@ public class ProxyRequestFilter implements ContainerRequestFilter
 
     private static final Logger log = LoggerFactory.getLogger(ProxyRequestFilter.class);
     private static final Pattern LINK_SPLITTER = Pattern.compile(",(?=\\s*<)");
+    /** Redirect statuses the proxy follows itself when they switch between http and https */
+    private static final Set<Integer> REDIRECT_STATUSES = Set.of(301, 302, 303, 307, 308);
+    /** Cross-scheme redirects followed per request before the proxy gives up */
+    public static final int MAX_REDIRECTS = 10;
     /**
      * End-to-end response headers forwarded verbatim from the upstream. Excludes hop-by-hop headers
      * (RFC 7230 §6.1), framing headers re-emitted by the container, origin-bound security headers
@@ -178,6 +182,20 @@ public class ProxyRequestFilter implements ContainerRequestFilter
      */
     protected Response proxy(ContainerRequestContext requestContext, WebTarget target)
     {
+        return proxy(requestContext, target, 0);
+    }
+
+    /**
+     * Forwards the current request to the target and converts the target's response, following
+     * cross-scheme redirects up to {@link #MAX_REDIRECTS}.
+     *
+     * @param requestContext the current request context
+     * @param target proxy target
+     * @param redirects cross-scheme redirects followed so far
+     * @return response for the original caller
+     */
+    protected Response proxy(ContainerRequestContext requestContext, WebTarget target, int redirects)
+    {
         try
         {
             Invocation.Builder builder = target.request(getReadableMediaTypes());
@@ -198,12 +216,14 @@ public class ProxyRequestFilter implements ContainerRequestFilter
 
             try (clientResponse)
             {
-                // special case for http <-> https 301/303 redirection, which the connector does not follow across schemes
-                if (("GET".equalsIgnoreCase(requestContext.getMethod()) || HttpMethod.HEAD.equalsIgnoreCase(requestContext.getMethod())) &&
-                    (clientResponse.getStatusInfo().toEnum().equals(Response.Status.SEE_OTHER) || clientResponse.getStatusInfo().toEnum().equals(Response.Status.MOVED_PERMANENTLY)) &&
-                    ((target.getUri().getScheme().equals("http") && clientResponse.getLocation().getScheme().equals("https")) ||
-                    (target.getUri().getScheme().equals("https") && clientResponse.getLocation().getScheme().equals("http"))))
-                        return proxy(requestContext, getClient().target(clientResponse.getLocation()));
+                // the connector follows redirects, but not across schemes: those the proxy follows itself, or the
+                // caller would follow them outside the proxy, with its own Accept, and land on an HTML page
+                URI location = clientResponse.getLocation() != null ? target.getUri().resolve(clientResponse.getLocation()) : null;
+                if (isCrossSchemeRedirect(requestContext.getMethod(), clientResponse.getStatus(), target.getUri(), location))
+                {
+                    if (redirects >= MAX_REDIRECTS) throw new BadGatewayException("Too many redirects from proxied URI: " + target.getUri());
+                    return proxy(requestContext, getClient().target(location), redirects + 1);
+                }
 
                 return getResponse(clientResponse, target.getUri(), requestContext.getMethod());
             }
@@ -223,6 +243,26 @@ public class ProxyRequestFilter implements ContainerRequestFilter
             if (log.isWarnEnabled()) log.warn("Could not dereference proxied URI: {}", target.getUri());
             throw new BadGatewayException(ex);
         }
+    }
+
+    /**
+     * Whether the proxy follows a redirect itself: a GET or HEAD redirected between http and https,
+     * which the connector does not follow.
+     *
+     * @param method HTTP method
+     * @param status response status code
+     * @param from the redirected URI
+     * @param location the absolute redirect target, or null
+     * @return true if the proxy should request the location
+     */
+    protected static boolean isCrossSchemeRedirect(String method, int status, URI from, URI location)
+    {
+        if (location == null || location.getScheme() == null) return false;
+        if (!(HttpMethod.GET.equalsIgnoreCase(method) || HttpMethod.HEAD.equalsIgnoreCase(method))) return false;
+        if (!REDIRECT_STATUSES.contains(status)) return false;
+
+        return (from.getScheme().equals("http") && location.getScheme().equals("https")) ||
+            (from.getScheme().equals("https") && location.getScheme().equals("http"));
     }
 
     /**

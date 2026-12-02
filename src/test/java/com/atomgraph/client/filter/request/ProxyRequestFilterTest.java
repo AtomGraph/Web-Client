@@ -37,6 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -190,6 +191,34 @@ public class ProxyRequestFilterTest
             assertEquals(200, response.getStatus());
             assertTrue(response.getEntity() instanceof ResultSetRewindable, "the result set arm keeps its own response");
         }
+    }
+
+    @Test
+    public void testCrossSchemeRedirectsAreFollowed()
+    {
+        URI http = URI.create("http://purl.example/terms/created");
+        URI https = URI.create("https://purl.example/terms/created");
+        // purl.org answers http with a 302 to https, which used to reach the browser
+        for (int status : new int[] { 301, 302, 303, 307, 308 })
+        {
+            assertTrue(ProxyRequestFilter.isCrossSchemeRedirect("GET", status, http, https), "GET " + status + " http -> https");
+            assertTrue(ProxyRequestFilter.isCrossSchemeRedirect("HEAD", status, https, http), "HEAD " + status + " https -> http");
+        }
+    }
+
+    @Test
+    public void testOtherRedirectsAreNotFollowed()
+    {
+        URI https = URI.create("https://purl.example/terms/created");
+        // the connector follows same-scheme redirects itself
+        assertFalse(ProxyRequestFilter.isCrossSchemeRedirect("GET", 302, https, URI.create("https://other.example/")));
+        // not a redirect
+        assertFalse(ProxyRequestFilter.isCrossSchemeRedirect("GET", 200, https, URI.create("http://other.example/")));
+        assertFalse(ProxyRequestFilter.isCrossSchemeRedirect("GET", 304, https, URI.create("http://other.example/")));
+        // a write is not replayed at another location
+        assertFalse(ProxyRequestFilter.isCrossSchemeRedirect("POST", 307, https, URI.create("http://other.example/")));
+        // no location
+        assertFalse(ProxyRequestFilter.isCrossSchemeRedirect("GET", 302, https, null));
     }
 
     @Test
