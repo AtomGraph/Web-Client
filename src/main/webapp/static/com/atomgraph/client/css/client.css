@@ -141,14 +141,16 @@ fieldset .description { margin: 0 0 var(--sp-4); color: var(--fg-2); }
 .statement > .ac-label ~ .values { grid-column: auto; }
 .statement > .annotations { grid-column: 2; display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-1); }
 .statement .ac-field { flex: 0 1 340px; min-width: 8rem; }
-.statement .values > .ac-tag, .statement .values > .ac-iconbtn { flex-shrink: 0; }
+.statement .values > .ac-tag, .statement .values > .row-actions { flex-shrink: 0; }
+/* the statement actions take the right edge of the value column, whatever the control's width */
+.statement .values > .row-actions { display: flex; gap: 2px; margin-left: auto; }
 .statement .ac-field:has(textarea) { flex: 1 1 100%; }
 .statement.is-invalid .ac-field-box { border-color: var(--danger-500); }
 .annotations .ac-field { width: 12ch; flex: 0 0 auto; }
 
 /* statement actions: the ghost icon buttons get a resting affordance here - without hover chrome around
    them, a bare minus glyph reads as punctuation rather than a control */
-.statement .values > .ac-iconbtn { border: 1px solid var(--border-default); color: var(--fg-hint); }
+.statement .values > .row-actions > .ac-iconbtn { border: 1px solid var(--border-default); color: var(--fg-hint); }
 
 /* an inlined blank-node resource nests its own fieldset inside the value column: recess it so its rows
    read as one contained sub-form. The nesting row wraps (the fieldset takes the full row), plain value
