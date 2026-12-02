@@ -55,6 +55,18 @@ exclude-result-prefixes="#all">
     <xsl:param name="ac:endpoint" as="xs:anyURI?"/>
     <xsl:param name="ac:mode" select="xs:anyURI('&ac;ReadMode')" as="xs:anyURI*"/>
     <xsl:param name="ac:query" as="xs:string?"/>
+    <!-- the query the header's link opens the editor with -->
+    <xsl:param name="default-query" as="xs:string">SELECT DISTINCT *
+WHERE
+{
+    { ?s ?p ?o }
+    UNION
+    {
+        GRAPH ?g
+        { ?s ?p ?o }
+    }
+}
+LIMIT 100</xsl:param>
     <!-- ordered language preference list; the writer passes Accept-Language, client-side stylesheets override with the browser's list -->
     <xsl:param name="ac:langs" select="'en'" as="xs:string*"/>
     <!-- the language the representation is composed in, as opposed to the one the reader asked for: the writer supplies the
@@ -169,7 +181,7 @@ exclude-result-prefixes="#all">
             </form>
 
             <div class="actions">
-                <a href="{ac:build-uri((), map{ 'mode': '&ac;QueryEditorMode' })}">
+                <a href="{ac:build-uri((), map{ 'query': $default-query })}">
                     <xsl:apply-templates select="key('resources', 'query-editor', ac:translations())" mode="ac:label"/>
                 </a>
             </div>
