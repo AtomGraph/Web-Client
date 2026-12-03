@@ -4,7 +4,7 @@ and/or build an end-user application on it, or would like to explore Linked Open
 Web-Client renders (X)HTML user interface by transforming ["plain" RDF/XML](https://jena.apache.org/documentation/io/rdf-output.html#rdfxml) (without nested resource descriptions)
 using [XSLT 3.0](https://www.w3.org/TR/xslt30/) stylesheets.
 
-![AtomGraph Web-Client screenshot](https://raw.github.com/AtomGraph/Web-Client/master/screenshot.png)
+![AtomGraph Web-Client showing the DBpedia description of Tim Berners-Lee](screenshot.png)
 
 Features
 ========
@@ -14,7 +14,7 @@ What AWC provides for users as out-of-the-box generic features:
 * multilingual, responsive user interface built on the [LinkedDataHub design system](https://github.com/AtomGraph/LinkedDataHub) — vendored design tokens and `ac-*` component primitives, no CSS framework
 * multiple RDF rendering modes (currently item/list/table/map/graph/grid)
 * RDF editing mode based on [RDF/POST](https://atomgraph.github.io/RDF-POST/) encoding
-* SPARQL endpoint with interactive results
+* SPARQL query editor ([YASQE](https://github.com/zazuko/Yasgui) 4) with interactive results
 
 Getting started
 ===============
@@ -31,7 +31,7 @@ Usage
 Docker
 ------
 
-Processor is available from Docker Hub as [`atomgraph/web-client`](https://hub.docker.com/r/atomgraph/web-client/) image.
+Web-Client is available from Docker Hub as [`atomgraph/web-client`](https://hub.docker.com/r/atomgraph/web-client/) image.
 It accepts the following environment variables (that become webapp context parameters):
 
 <dl>
@@ -43,18 +43,29 @@ It accepts the following environment variables (that become webapp context param
     <dd><code>true</code>/<code>false</code>, optional</dd>
 </dl>
 
-Requires Java 21.
-
 Run Web-Client with the [default XSLT stylesheet](https://github.com/AtomGraph/Web-Client/blob/master/src/main/webapp/static/com/atomgraph/client/xsl/layout.xsl) like this:
 
     docker run -p 8080:8080 atomgraph/web-client
 
-Web-Client will be available on [http://localhost:8080](http://localhost:8080).
+Web-Client will be available on [http://localhost:8080](http://localhost:8080). Enter the URI of a Linked Data resource in the address bar,
+or pass it as the `uri` parameter: [http://localhost:8080/?uri=http%3A%2F%2Fdbpedia.org%2Fresource%2FTim_Berners-Lee](http://localhost:8080/?uri=http%3A%2F%2Fdbpedia.org%2Fresource%2FTim_Berners-Lee)
+opens the page in the screenshot above.
 
 Maven
 -----
 
-Web-Client is released on Maven central as [`com.atomgraph:client`](https://search.maven.org/artifact/com.atomgraph/client/).
+Web-Client is released on Maven Central as [`com.atomgraph:client`](https://central.sonatype.com/artifact/com.atomgraph/client).
+
+Building
+--------
+
+Building requires Java 21 and Maven. Build the webapp (WAR) like this:
+
+    mvn clean install
+
+or the Docker image like this:
+
+    docker build -t atomgraph/web-client .
 
 Support
 =======
@@ -66,5 +77,5 @@ Commercial AtomGraph consulting, development, and support are available from [At
 Community
 =========
 
-Please join the W3C [Declarative Linked Data Apps Community Group](http://www.w3.org/community/declarative-apps/) to discuss
+Please join the W3C [Declarative Linked Data Apps Community Group](https://www.w3.org/community/declarative-apps/) to discuss
 and develop AtomGraph and declarative Linked Data architecture in general.
