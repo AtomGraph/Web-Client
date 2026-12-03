@@ -43,19 +43,11 @@ xmlns:spl="&spl;"
 xmlns:void="&void;"
 exclude-result-prefixes="#all">
 
-    <xsl:param name="default-query" as="xs:string">SELECT DISTINCT *
-WHERE
-{
-    { ?s ?p ?o }
-    UNION
-    {
-        GRAPH ?g
-        { ?s ?p ?o }
-    }
-}
-LIMIT 100</xsl:param>
-
-    <xsl:template match="rdf:RDF[$ac:mode = '&ac;QueryEditorMode']" mode="ac:Main" priority="2">
+    <!-- a query in the request URL is the editor: Root redirects a submitted query to the proxied SPARQL Protocol URL with the endpoint
+         and query, so the context is the result itself, and the link to the editor carries the default query, without an endpoint, so
+         Root renders it as an empty document. The form carries no uri and no mode: a submit has to reach Root, not the proxy, and the
+         modes it would carry are the page's, which links take on -->
+    <xsl:template match="rdf:RDF[$ac:query] | srx:sparql[$ac:query]" mode="ac:Main" priority="2">
         <xsl:param name="id" as="xs:string?"/>
         <xsl:param name="class" select="'main'" as="xs:string?"/>
         
@@ -68,22 +60,17 @@ LIMIT 100</xsl:param>
             </xsl:if>
             
             <xsl:call-template name="ac:SPARQLPane">
-                <xsl:with-param name="uri" select="ac:absolute-path(base-uri())"/>
-                <xsl:with-param name="mode" select="$ac:mode"/>
                 <xsl:with-param name="endpoint" select="$ac:endpoint"/>
                 <xsl:with-param name="query" select="$ac:query"/>
-                <xsl:with-param name="default-query" select="$default-query"/>
             </xsl:call-template>
 
-            <xsl:if test="$ac:query">
-                <xsl:call-template name="ac:QueryResult"/>
-            </xsl:if>
+            <xsl:apply-templates select="." mode="ac:QueryResult"/>
         </div>
     </xsl:template>
 
-    <xsl:template match="rdf:RDF[$ac:mode = '&ac;QueryEditorMode']" mode="ac:Aside" priority="2"/>
+    <xsl:template match="rdf:RDF[$ac:query]" mode="ac:Aside" priority="2"/>
 
-    <xsl:template match="rdf:RDF[$ac:mode = '&ac;QueryEditorMode']" mode="ac:Stylesheets" priority="1">
+    <xsl:template match="rdf:RDF[$ac:query] | srx:sparql[$ac:query]" mode="ac:Stylesheets" priority="1">
         <xsl:next-match/>
         
         <link href="{resolve-uri('static/css/yasqe.css', $ac:contextUri)}" rel="stylesheet" type="text/css"/>
@@ -100,7 +87,6 @@ LIMIT 100</xsl:param>
         <xsl:param name="mode" as="xs:anyURI*"/>
         <xsl:param name="endpoint" as="xs:anyURI?"/>
         <xsl:param name="query" as="xs:string?"/>
-        <xsl:param name="default-query" as="xs:string?"/>
         
         <form method="{$method}" action="{$action}">
             <xsl:if test="$id">
@@ -131,21 +117,13 @@ LIMIT 100</xsl:param>
                     </xsl:with-param>
                 </xsl:apply-templates>
 
-                <textarea id="query-string" name="query" rows="15">
-                    <xsl:choose>
-                        <xsl:when test="$query">
-                            <xsl:sequence select="$query"/>
-                        </xsl:when>
-                        <xsl:otherwise>
-                            <xsl:sequence select="$default-query"/>
-                        </xsl:otherwise>
-                    </xsl:choose>
-                </textarea>
+                <textarea id="query-string" name="query" rows="15"><xsl:value-of select="$query"/></textarea>
 
                 <script src="{resolve-uri('static/js/yasqe.js', $ac:contextUri)}" type="text/javascript"></script>
+                <script src="{resolve-uri('static/js/yasqe-textarea.js', $ac:contextUri)}" type="text/javascript"></script>
                 <script type="text/javascript">
                     <![CDATA[
-                    var yasqe = YASQE.fromTextArea(document.getElementById("query-string"), { persistent: null });
+                    var yasqe = Yasqe.fromTextArea(document.getElementById("query-string"));
                     ]]>
                 </script>
 
@@ -169,53 +147,23 @@ LIMIT 100</xsl:param>
         </form>
     </xsl:template>
 
-    <xsl:template name="ac:QueryResult">
-        <xsl:param name="result-doc" select="document(ac:build-uri($ac:endpoint, map{ 'query': string($ac:query) }))"/>
+    <!-- CONSTRUCT or DESCRIBE in a container mode -->
 
-        <!-- result of CONSTRUCT or DESCRIBE -->
-        <xsl:if test="$result-doc/rdf:RDF">
-            <xsl:apply-templates select="." mode="ac:ModeSwitcher"/>
-
-            <xsl:for-each select="$result-doc/rdf:RDF">
-                <xsl:choose>
-                    <xsl:when test="$ac:mode = '&ac;ListMode'">
-                        <xsl:apply-templates select="." mode="ac:List">
-                            <!-- <xsl:with-param name="selected-resources" select="*" tunnel="yes"/> -->
-                        </xsl:apply-templates>
-                    </xsl:when>
-                    <xsl:when test="$ac:mode = '&ac;TableMode'">
-                        <xsl:apply-templates select="." mode="ac:ResultsTable">
-                            <!-- <xsl:with-param name="selected-resources" select="*" tunnel="yes"/> -->
-                        </xsl:apply-templates>
-                    </xsl:when>
-                    <xsl:when test="$ac:mode = '&ac;GridMode'">
-                        <xsl:apply-templates select="." mode="ac:Grid">
-                            <!-- <xsl:with-param name="selected-resources" select="*" tunnel="yes"/>-->
-                        </xsl:apply-templates>
-                    </xsl:when>
-                    <xsl:when test="$ac:mode = '&ac;MapMode'">
-                        <xsl:apply-templates select="." mode="ac:Map">
-                            <!-- <xsl:with-param name="selected-resources" select="*" tunnel="yes"/> -->
-                        </xsl:apply-templates>
-                    </xsl:when>
-                    <xsl:when test="$ac:mode = '&ac;EditMode'">
-                        <xsl:apply-templates select="." mode="ac:ResourceForm">
-                            <!-- <xsl:with-param name="selected-resources" select="*" tunnel="yes"/> -->
-                        </xsl:apply-templates>
-                    </xsl:when>
-                    <xsl:otherwise>
-                        <xsl:apply-templates select=".">
-                            <!-- <xsl:with-param name="selected-resources" select="*" tunnel="yes"/> -->
-                        </xsl:apply-templates>
-                    </xsl:otherwise>
-                </xsl:choose>
-            </xsl:for-each>
-        </xsl:if>
-        
-        <!-- result of SELECT or ASK -->
-        <xsl:if test="$result-doc/srx:sparql">
-            <xsl:apply-templates select="$result-doc/srx:sparql" mode="ac:ResultsTable"/>
-        </xsl:if>
+    <xsl:template match="rdf:RDF[$ac:mode = '&ac;ListMode']" mode="ac:QueryResult" priority="1">
+        <xsl:apply-templates select="." mode="ac:List"/>
     </xsl:template>
-    
+
+    <xsl:template match="rdf:RDF[$ac:mode = '&ac;TableMode']" mode="ac:QueryResult" priority="1">
+        <xsl:apply-templates select="." mode="ac:ResultsTable"/>
+    </xsl:template>
+
+    <xsl:template match="rdf:RDF[$ac:mode = '&ac;GridMode']" mode="ac:QueryResult" priority="1">
+        <xsl:apply-templates select="." mode="ac:Grid"/>
+    </xsl:template>
+
+    <!-- CONSTRUCT or DESCRIBE in a document mode, or none: rendered as any document is; SELECT or ASK: the results table -->
+    <xsl:template match="rdf:RDF | srx:sparql" mode="ac:QueryResult">
+        <xsl:apply-templates select="." mode="ac:ModeChoice"/>
+    </xsl:template>
+
 </xsl:stylesheet>

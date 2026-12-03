@@ -17,6 +17,8 @@
 package com.atomgraph.client.resource;
 
 import java.net.URI;
+import java.util.List;
+import com.atomgraph.client.vocabulary.AC;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriInfo;
@@ -49,18 +51,38 @@ public class RootTest
     @Test
     public void testEndpointQueryRedirect()
     {
-        Response response = root.get(URI.create("https://remote.example/sparql"), "DESCRIBE-abc", uriInfo);
+        Response response = root.get(URI.create("https://remote.example/sparql"), "DESCRIBE-abc", List.of(), uriInfo);
 
         assertEquals(Response.Status.SEE_OTHER.getStatusCode(), response.getStatus());
-        // the redirect proxies the SPARQL Protocol URL through ?uri=
-        assertEquals("http://localhost:8080/?uri=https%3A%2F%2Fremote.example%2Fsparql%3Fquery%3DDESCRIBE-abc",
+        // the redirect proxies the SPARQL Protocol URL through ?uri=, keeping the endpoint and query the editor shows
+        assertEquals("http://localhost:8080/?uri=https%3A%2F%2Fremote.example%2Fsparql%3Fquery%3DDESCRIBE-abc"
+            + "&endpoint=https%3A%2F%2Fremote.example%2Fsparql&query=DESCRIBE-abc",
             response.getLocation().toString());
+    }
+
+    @Test
+    public void testRedirectKeepsMode()
+    {
+        Response response = root.get(URI.create("https://remote.example/sparql"), "DESCRIBE-abc", List.of(URI.create(AC.TableMode.getURI())), uriInfo);
+
+        assertEquals("http://localhost:8080/?uri=https%3A%2F%2Fremote.example%2Fsparql%3Fquery%3DDESCRIBE-abc"
+            + "&endpoint=https%3A%2F%2Fremote.example%2Fsparql&query=DESCRIBE-abc"
+            + "&mode=https%3A%2F%2Fw3id.org%2Fatomgraph%2Fclient%23TableMode",
+            response.getLocation().toString());
+    }
+
+    @Test
+    public void testQueryWithoutEndpointIsTheEditor()
+    {
+        Response response = root.get(null, "SELECT-abc", List.of(), uriInfo);
+
+        assertEquals(Response.Status.OK.getStatusCode(), response.getStatus());
     }
 
     @Test
     public void testNoTargetNotFound()
     {
-        assertThrows(NotFoundException.class, () -> root.get(null, null, uriInfo));
+        assertThrows(NotFoundException.class, () -> root.get(null, null, List.of(), uriInfo));
     }
 
 }

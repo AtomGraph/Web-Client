@@ -997,23 +997,28 @@ exclude-result-prefixes="#all">
             <div class="values">
                 <xsl:apply-templates select="node() | @rdf:resource | @rdf:nodeID" mode="#current"/>
 
-                <xsl:if test="$cloneable">
-                    <button type="button" class="ac-iconbtn sz-xs in-accent ap-ghost btn-add">
-                        <xsl:attribute name="title">
-                            <xsl:apply-templates select="key('resources', 'add-stmt', ac:translations())" mode="ac:label"/>
-                        </xsl:attribute>
+                <!-- the statement actions, right-aligned in a cell of their own as in the design system's form row -->
+                <xsl:if test="$cloneable or not($required)">
+                    <div class="row-actions">
+                        <xsl:if test="$cloneable">
+                            <button type="button" class="ac-iconbtn sz-xs in-accent ap-ghost btn-add">
+                                <xsl:attribute name="title">
+                                    <xsl:apply-templates select="key('resources', 'add-stmt', ac:translations())" mode="ac:label"/>
+                                </xsl:attribute>
 
-                        <span class="msi sm" aria-hidden="true">add</span>
-                    </button>
-                </xsl:if>
-                <xsl:if test="not($required)">
-                    <button type="button" class="ac-iconbtn sz-xs in-destructive ap-ghost btn-remove-property">
-                        <xsl:attribute name="title">
-                            <xsl:apply-templates select="key('resources', 'remove-stmt', ac:translations())" mode="ac:label"/>
-                        </xsl:attribute>
+                                <span class="msi sm" aria-hidden="true">add</span>
+                            </button>
+                        </xsl:if>
+                        <xsl:if test="not($required)">
+                            <button type="button" class="ac-iconbtn sz-xs in-destructive ap-ghost btn-remove-property">
+                                <xsl:attribute name="title">
+                                    <xsl:apply-templates select="key('resources', 'remove-stmt', ac:translations())" mode="ac:label"/>
+                                </xsl:attribute>
 
-                        <span class="msi sm" aria-hidden="true">remove</span>
-                    </button>
+                                <span class="msi sm" aria-hidden="true">remove</span>
+                            </button>
+                        </xsl:if>
+                    </div>
                 </xsl:if>
             </div>
             <xsl:if test="@xml:lang | @rdf:datatype">

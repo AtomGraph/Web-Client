@@ -44,7 +44,7 @@ exclude-result-prefixes="#all">
         <xsl:param name="uri" as="node()"/>
 
         <xsl:variable name="params" select="map{ 'uri': string(ac:document-uri($uri)) }" as="map(xs:string, xs:string*)"/>
-        <xsl:sequence select="xs:anyURI(ac:build-uri((), if ($ac:mode) then map:merge(($params, map{ 'mode': string($ac:mode) })) else $params) || '#' || encode-for-uri($uri))"/>
+        <xsl:sequence select="xs:anyURI(ac:build-uri((), if ($ac:mode) then map:merge(($params, map{ 'mode': $ac:mode ! string(.) })) else $params) || '#' || encode-for-uri($uri))"/>
     </xsl:function>
 
     <xsl:template match="@rdf:about" mode="xhtml:Anchor">
