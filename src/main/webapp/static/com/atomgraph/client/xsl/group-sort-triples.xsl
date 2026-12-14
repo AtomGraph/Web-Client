@@ -15,14 +15,17 @@ See the License for the specific language governing permissions and
 limitations under the License.
 -->
 <!--
-Groups and sorts the triples of plain RDF/XML, to ease further XSLT processing: one element per subject, which merges
-the properties of every rdf:Description of it, the subjects with a URI first, sorted by it, then the blank nodes, sorted
-by node ID; a subject's properties, from all its descriptions together, sorted by name, then by object. A description
-with no property is left out, as is one that names its subject neither by rdf:about nor by rdf:nodeID. Every sort is by
-Unicode codepoint, so Saxon-HE and Saxon-JS order alike.
+Groups the triples of RDF/XML by subject, as Jena's plain writer does: one element per subject, the first that describes
+it, with the properties of every element that does. Subjects and properties keep the order they first appear in; nothing
+is sorted, which the stylesheets that render the result do themselves, by label. A subject element with no property is
+left out, as is one that names its subject neither by rdf:about nor by rdf:nodeID.
 
-The input is the RDF/XML Jena's plain writer gives: subjects as children of rdf:RDF, properties as their children.
-Nested descriptions are not taken apart.
+The input is RDF/XML with subjects as children of rdf:RDF and properties as their children: Jena's plain RDF/XML, or
+one rdf:Description per triple. Nested descriptions are not taken apart.
+
+ac:group-triples() does the grouping, and the ac:GroupTriples mode applies it to a document. The module declares no
+xsl:output and no xsl:strip-space, which would apply to the whole of any stylesheet that imports or includes it:
+common.xsl declares those for the Web-Client layer.
 -->
 <xsl:stylesheet version="3.0"
 xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
@@ -31,8 +34,19 @@ xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
 xmlns:ac="https://w3id.org/atomgraph/client#"
 exclude-result-prefixes="#all">
 
-    <xsl:output indent="yes" method="xml" encoding="UTF-8" media-type="application/rdf+xml"/>
-    <xsl:strip-space elements="*"/>
+    <xsl:function name="ac:group-triples" as="element(rdf:RDF)">
+        <xsl:param name="rdf" as="element(rdf:RDF)"/>
+
+        <!-- rdf:RDF with its namespaces, not its attributes: an xml:base would change base-uri() under it, which
+             stylesheets read as the document's URI -->
+        <xsl:copy select="$rdf">
+            <xsl:for-each-group select="$rdf/*[*][@rdf:about or @rdf:nodeID]" group-by="if (@rdf:about) then 'about ' || @rdf:about else 'nodeID ' || @rdf:nodeID">
+                <xsl:copy select="current-group()[1]">
+                    <xsl:copy-of select="@*, current-group()/*"/>
+                </xsl:copy>
+            </xsl:for-each-group>
+        </xsl:copy>
+    </xsl:function>
 
     <xsl:mode name="ac:GroupTriples" on-no-match="text-only-copy"/>
 
@@ -42,51 +56,8 @@ exclude-result-prefixes="#all">
         </xsl:copy>
     </xsl:template>
 
-    <!-- rdf:RDF's own attributes are not copied: an xml:base would change base-uri() under it, which the stylesheets read as
-         the document's URI -->
     <xsl:template match="rdf:RDF" mode="ac:GroupTriples">
-        <xsl:copy>
-            <!-- URI resources -->
-            <xsl:for-each-group select="*[*][@rdf:about]" group-by="@rdf:about">
-                <xsl:sort select="current-grouping-key()" collation="http://www.w3.org/2005/xpath-functions/collation/codepoint"/>
-
-                <xsl:apply-templates select="." mode="#current">
-                    <xsl:with-param name="descriptions" select="current-group()"/>
-                </xsl:apply-templates>
-            </xsl:for-each-group>
-
-            <!-- blank nodes -->
-            <xsl:for-each-group select="*[*][@rdf:nodeID]" group-by="@rdf:nodeID">
-                <xsl:sort select="current-grouping-key()" collation="http://www.w3.org/2005/xpath-functions/collation/codepoint"/>
-
-                <xsl:apply-templates select="." mode="#current">
-                    <xsl:with-param name="descriptions" select="current-group()"/>
-                </xsl:apply-templates>
-            </xsl:for-each-group>
-        </xsl:copy>
-    </xsl:template>
-
-    <!-- a subject: the first of its descriptions, with the properties of all of them -->
-    <xsl:template match="rdf:RDF/*[@rdf:about] | rdf:RDF/*[@rdf:nodeID]" mode="ac:GroupTriples">
-        <xsl:param name="descriptions" select="." as="element()+"/>
-
-        <xsl:copy>
-            <xsl:copy-of select="@*"/>
-
-            <xsl:apply-templates select="$descriptions/*" mode="#current">
-                <xsl:sort select="namespace-uri() || local-name()" collation="http://www.w3.org/2005/xpath-functions/collation/codepoint"/>
-                <xsl:sort select="@rdf:resource" collation="http://www.w3.org/2005/xpath-functions/collation/codepoint"/>
-                <xsl:sort select="@rdf:nodeID" collation="http://www.w3.org/2005/xpath-functions/collation/codepoint"/>
-                <xsl:sort select="@rdf:datatype" collation="http://www.w3.org/2005/xpath-functions/collation/codepoint"/>
-                <xsl:sort select="@xml:lang" collation="http://www.w3.org/2005/xpath-functions/collation/codepoint"/>
-                <xsl:sort select="string()" collation="http://www.w3.org/2005/xpath-functions/collation/codepoint"/>
-            </xsl:apply-templates>
-        </xsl:copy>
-    </xsl:template>
-
-    <!-- a property, with its object -->
-    <xsl:template match="rdf:RDF/*/*" mode="ac:GroupTriples">
-        <xsl:copy-of select="."/>
+        <xsl:sequence select="ac:group-triples(.)"/>
     </xsl:template>
 
 </xsl:stylesheet>
