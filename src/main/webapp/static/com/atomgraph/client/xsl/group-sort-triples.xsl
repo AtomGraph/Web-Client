@@ -14,76 +14,50 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 -->
-<xsl:stylesheet version="1.0"
+<!--
+Groups the triples of RDF/XML by subject, as Jena's plain writer does: one element per subject, the first that describes
+it, with the properties of every element that does. Subjects and properties keep the order they first appear in; nothing
+is sorted, which the stylesheets that render the result do themselves, by label. A subject element with no property is
+left out, as is one that names its subject neither by rdf:about nor by rdf:nodeID.
+
+The input is RDF/XML with subjects as children of rdf:RDF and properties as their children: Jena's plain RDF/XML, or
+one rdf:Description per triple. Nested descriptions are not taken apart.
+
+ac:group-triples() does the grouping, and the ac:GroupTriples mode applies it to a document. The module declares no
+xsl:output and no xsl:strip-space, which would apply to the whole of any stylesheet that imports or includes it:
+common.xsl declares those for the Web-Client layer.
+-->
+<xsl:stylesheet version="3.0"
 xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
+xmlns:xs="http://www.w3.org/2001/XMLSchema"
 xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
 xmlns:ac="https://w3id.org/atomgraph/client#"
-exclude-result-prefixes="xsl rdf ac">
+exclude-result-prefixes="#all">
 
-    <!-- groups and sorts triples in RDF/XML to ease further XSLT processing -->
-    <xsl:output indent="yes" method="xml" encoding="UTF-8" media-type="application/rdf+xml"/>
-    <xsl:strip-space elements="*"/>
-  
-    <!-- only match subjects (i.e. elements that have property children) -->
-    <xsl:key name="resources" match="*[*][@rdf:about][not(ancestor::*[@rdf:parseType = 'Literal'])] | *[*][@rdf:nodeID][not(ancestor::*[@rdf:parseType = 'Literal'])]" use="@rdf:about | @rdf:nodeID"/>
+    <xsl:function name="ac:group-triples" as="element(rdf:RDF)">
+        <xsl:param name="rdf" as="element(rdf:RDF)"/>
 
-    <xsl:template match="/" mode="ac:GroupTriples">
+        <!-- rdf:RDF with its namespaces, not its attributes: an xml:base would change base-uri() under it, which
+             stylesheets read as the document's URI -->
+        <xsl:copy select="$rdf">
+            <xsl:for-each-group select="$rdf/*[*][@rdf:about or @rdf:nodeID]" group-by="if (@rdf:about) then 'about ' || @rdf:about else 'nodeID ' || @rdf:nodeID">
+                <xsl:copy select="current-group()[1]">
+                    <xsl:copy-of select="@*, current-group()/*"/>
+                </xsl:copy>
+            </xsl:for-each-group>
+        </xsl:copy>
+    </xsl:function>
+
+    <xsl:mode name="ac:GroupTriples" on-no-match="text-only-copy"/>
+
+    <xsl:template match="document-node()" mode="ac:GroupTriples">
         <xsl:copy>
-            <xsl:apply-templates mode="ac:GroupTriples"/>
+            <xsl:apply-templates mode="#current"/>
         </xsl:copy>
     </xsl:template>
-    
+
     <xsl:template match="rdf:RDF" mode="ac:GroupTriples">
-        <xsl:copy>
-            <!-- URI resources -->
-            <xsl:apply-templates select="*[@rdf:about][count(. | key('resources', @rdf:about)[1]) = 1]" mode="ac:GroupTriples">
-                <xsl:sort select="@rdf:about" data-type="text" order="ascending"/>
-            </xsl:apply-templates>
-
-            <!-- blank nodes -->
-            <xsl:apply-templates select="*[@rdf:nodeID][count(. | key('resources', @rdf:nodeID)[1]) = 1]" mode="ac:GroupTriples">
-                <xsl:sort select="@rdf:nodeID" data-type="text" order="ascending"/> 
-            </xsl:apply-templates>
-        </xsl:copy>
+        <xsl:sequence select="ac:group-triples(.)"/>
     </xsl:template>
 
-    <!-- subject resource -->
-    <xsl:template match="*[*][@rdf:about]" mode="ac:GroupTriples">
-        <xsl:copy>
-            <xsl:copy-of select="@*"/>
-            <xsl:for-each select="key('resources', @rdf:about)">
-                <xsl:apply-templates mode="ac:GroupTriples">
-                    <xsl:sort select="concat(namespace-uri(), local-name())" data-type="text" order="ascending"/>
-                    <xsl:sort select="@rdf:resource" data-type="text" order="ascending"/>
-                    <xsl:sort select="@rdf:nodeID" data-type="text" order="ascending"/>
-                    <xsl:sort select="@rdf:datatype" data-type="text" order="ascending"/>
-                    <xsl:sort select="@xml:lang" data-type="text" order="ascending"/>
-                    <xsl:sort select="text()" data-type="text" order="ascending"/>                    
-                </xsl:apply-templates>
-            </xsl:for-each>
-        </xsl:copy>
-    </xsl:template>
-
-    <!-- subject blank node -->
-    <xsl:template match="*[*][@rdf:nodeID]" mode="ac:GroupTriples">
-        <xsl:copy>
-            <xsl:copy-of select="@*"/>
-            <xsl:for-each select="key('resources', @rdf:nodeID)">
-                <xsl:apply-templates mode="ac:GroupTriples">
-                    <xsl:sort select="concat(namespace-uri(), local-name())" data-type="text" order="ascending"/>
-                    <xsl:sort select="@rdf:resource" data-type="text" order="ascending"/>
-                    <xsl:sort select="@rdf:nodeID" data-type="text" order="ascending"/>
-                    <xsl:sort select="@rdf:datatype" data-type="text" order="ascending"/>
-                    <xsl:sort select="@xml:lang" data-type="text" order="ascending"/>
-                    <xsl:sort select="text()" data-type="text" order="ascending"/>
-                </xsl:apply-templates>
-            </xsl:for-each>
-        </xsl:copy>
-    </xsl:template>
-
-    <!-- property -->
-    <xsl:template match="*[@rdf:about]/* | *[@rdf:nodeID]/*" mode="ac:GroupTriples">
-        <xsl:copy-of select="."/>
-    </xsl:template>
-    
 </xsl:stylesheet>

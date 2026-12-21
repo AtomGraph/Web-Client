@@ -43,4 +43,10 @@ exclude-result-prefixes="#all">
     <xsl:import href="document.xsl"/>
     <xsl:import href="container.xsl"/>
 
+    <!-- the RDF/XML the layer renders is indented, so whitespace-only text is stripped from it; and RDF/XML is the
+         serialization unless the layout sets its own. Both used to be declared in group-sort-triples.xsl, which
+         holds none now, so that any stylesheet can include the grouping without them -->
+    <xsl:output indent="yes" method="xml" encoding="UTF-8" media-type="application/rdf+xml"/>
+    <xsl:strip-space elements="*"/>
+
 </xsl:stylesheet>
